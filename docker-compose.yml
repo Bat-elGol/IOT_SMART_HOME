@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: mosquitto_broker
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+
+  data_manager:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    container_name: data_manager
+    environment:
+      - MQTT_BROKER=mosquitto
+      - DB_PATH=/data/security.db
+    volumes:
+      - ./src:/app
+      - ./data:/data
+    command: python -u /app/data_manager.py
+    depends_on:
+      - mosquitto
+    restart: always
+
+  sensors:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    container_name: sensor_emulator
+    environment:
+      - MQTT_BROKER=mosquitto
+    volumes:
+      - ./src:/app
+    command: python -u /app/sensor_emulator.py
+    depends_on:
+      - mosquitto
+    restart: always
+
+  siren:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    container_name: siren_relay
+    environment:
+      - MQTT_BROKER=mosquitto
+    volumes:
+      - ./src:/app
+    command: python -u /app/actuator_emulator.py
+    depends_on:
+      - mosquitto
+    restart: always
+
+networks:
+  default:
+    name: iot_security_network
